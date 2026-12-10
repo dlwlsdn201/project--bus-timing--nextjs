@@ -1,236 +1,59 @@
----
-alwaysApply: true
----
+# Bus Timing PRD
 
-# PRD: {{PRODUCT_NAME}}
+제품 범위, 개인 ADR과 로드맵의 기준이다. 실행 환경은 [기술 스택](docs/TECH_STACK.md), 최초 결정 기록은 [프로젝트 인계](PROJECT_HANDOFF.md)에 있다.
 
-> 제품 요구사항과 장기 설계 결정을 누적한다. 단위 작업의 결과는 해당 티켓 폴더에 보관한다.
->
-> 기술 스택과 검증 커맨드는 `docs/TECH_STACK.md`, 코드 규칙은 `.rules`가 SSOT다. 여기에 중복 기술하지 않는다.
+## 제품과 MVP
 
-## 1. 개요
+Bus Timing(가칭)은 울산·부산에서 실시간 버스 도착 예상 시간과 내가 정류장까지 이동하는 데 걸리는 시간을 비교해 지금 출발할지 판단하는 개인 프로젝트다. 스터디의 학습 목표는 각자 손코딩하고 코드 구조와 설계 근거를 서로 설명하는 것이다.
 
-### 제품명
+지역·정류장·도착 정보·이동 시간·탑승 판정은 공통 PRD에 반영할 후보이며, 아래 범위와 ADR은 이 개인 저장소의 결정이다. 팀의 최종 합의 여부는 별도로 확인한다. 공통안에서 TAGO는 버스 정보의 필수 후보로 제시됐다. 공급자 검증과 지역별 적용 방법은 개발자가 직접 확인한다.
 
-{{PRODUCT_NAME}}
+| 우선순위 | 범위 |
+| --- | --- |
+| P0 (8) | ① 울산·부산 지역 선택 ② 정류장 검색 ③ 실시간 버스 도착 정보 ④ 출발지에서 정류장까지 이동 시간 확보 ⑤ 도보·빠른 이동 시간 설정 및 보정 ⑥ 3단계 탑승 판정 ⑦ 15초 폴링 및 수동 갱신 ⑧ 결측·오류·갱신 지연 처리 |
+| P1 (8) | ① 정류장 즐겨찾기 및 영속화 ② 1초 로컬 카운트다운 ③ 노선 유형 필터 ④ 관심 노선 즐겨찾기 ⑤ 추가 여유 시간(Buffer) ⑥ 출근 프리셋 ⑦ 첫차·막차 ⑧ GPS 기반 이동 시간 자동 계산 |
+| P2 (2) | ① 백그라운드 푸시 ② 인증 및 기기 간 동기화 |
 
-### 목적
+정류장 상세 페이지와 URL 공유는 설계 단계에서 결정한다. 지도 UI와 내비게이션은 MVP 필수 범위에서 제외한다.
 
-{{PRODUCT_PURPOSE}}
+### 탑승 판정
 
-### 한 줄 소개
+초 단위로 A는 버스 도착까지의 예상 시간, W는 도보 소요 시간, R은 빠른 이동 소요 시간이다. 유효한 이동 시간은 0 < R ≤ W다.
 
-{{ONE_LINE_DESCRIPTION}}
+| 조건 | 결과 |
+| --- | --- |
+| A ≥ W | 여유. A = W라면 여유 시간은 0초로 표시할 수 있다. |
+| R ≤ A < W | 임박 |
+| A < R | 어려움 |
+| 입력·도착 정보가 없거나 신뢰할 수 없거나 오래됨 | 판단 불가(unknown). 숫자 비교보다 먼저 적용한다. |
 
-## 2. 문제 정의
+판정은 예상치에 기반하며 탑승을 보장하거나 위험한 달리기를 유도하지 않는다. 15초는 API 갱신 시도 목표 간격이다. 응답 지연·실패나 공급자 갱신 주기에 따라 표시 데이터는 더 오래될 수 있다. 1초 로컬 타이머는 P1이다.
 
-### 현재 문제
+## 개인 ADR
 
-- {{PROBLEM_1}}
-- {{PROBLEM_2}}
-- {{PROBLEM_3}}
+- **ADR-001 · Lightweight FSD + MVVM-inspired 승인.** FSD 레이어의 의존 방향과 공개 진입점을 지키고, 화면 표현과 화면 상태·로직의 책임을 구분한다. Next.js 예약 경로 `src/app`은 라우트와 조합에 쓰고 화면 레이어는 `src/views`에 둔다. 기능별 세부 경계와 모델은 개발자가 설계한다.
+- **ADR-002 · Pedestrian Routing API + 수동 입력 대체 승인.** 출발지에서 정류장까지 도보 경로 소요 시간을 확보하고, API를 사용할 수 없거나 산출이 실패하면 수동 입력으로 진행할 수 있게 한다. 수동 방식과 경로 API 같은 구현 선택은 개인 ADR에 기록한다.
 
-### 개선 필요성
+## UI와 디자인 시스템
 
-{{WHY_NOW}}
+Hybrid, 모바일 우선, 데스크톱 반응형이다. 핵심 흐름은 홈에서 진행하며 추가 화면은 상세/공유 설계의 결정에 따른다. Quiet Precision의 토큰과 기존 컴포넌트를 우선 사용하고 서비스 전용 UI는 개발자가 구현한다. 세부 연동은 [기술 스택](docs/TECH_STACK.md)을 따른다.
 
-## 3. 목표
+## API와 데이터
 
-### 핵심 목표
+무료 사용 가능 여부를 우선한다. 실제 API 환경과 Mock 환경을 병행한다. 개발자가 버스 데이터, 주소 변환 및 도보 경로 공급자를 조사하고 데이터 커버리지·정확도·쿼터 등을 검증한다. 공급자, 구체적인 스키마와 모델, 신선도 기준과 캐시 정책은 열어 둔다. Codex 초기화 범위에는 API 조사·호출·키 발급·서비스 연동이 포함되지 않는다.
 
-{{PRIMARY_GOAL}}
+## 일정과 완료 기준
 
-### 정량 목표
+착수 2026-12-11, 목표 2026-12-31, 일정 여유는 2027년 1월 초까지다. 특정 1월 마감일은 확정되지 않았다. 하루 평균 1–2시간을 예상하며 고정 공수보다 학습과 MVP 완성도를 우선한다. P0 동작, 핵심 테스트, 배포가 MVP 완료의 우선 기준이며 기능별 리뷰와 학습 검증은 개발 중 병행한다. P1은 P0 완료 및 팀원 리뷰 이후에 시작한다.
 
-- {{METRIC_GOAL_1}}
-- {{METRIC_GOAL_2}}
-- {{METRIC_GOAL_3}}
-
-### 정성 목표
-
-- {{QUALITATIVE_GOAL_1}}
-- {{QUALITATIVE_GOAL_2}}
-- {{QUALITATIVE_GOAL_3}}
-
-## 4. 대상 사용자
-
-### 1차 사용자
-
-- {{PRIMARY_USER_1}}
-- {{PRIMARY_USER_2}}
-
-### 2차 사용자
-
-- {{SECONDARY_USER_1}}
-- {{SECONDARY_USER_2}}
-
-## 5. 핵심 사용자 시나리오
-
-### 시나리오 1: {{SCENARIO_1_TITLE}}
-
-1. {{SCENARIO_1_STEP_1}}
-2. {{SCENARIO_1_STEP_2}}
-3. {{SCENARIO_1_STEP_3}}
-
-### 시나리오 2: {{SCENARIO_2_TITLE}}
-
-1. {{SCENARIO_2_STEP_1}}
-2. {{SCENARIO_2_STEP_2}}
-3. {{SCENARIO_2_STEP_3}}
-
-### 시나리오 3: {{SCENARIO_3_TITLE}}
-
-1. {{SCENARIO_3_STEP_1}}
-2. {{SCENARIO_3_STEP_2}}
-3. {{SCENARIO_3_STEP_3}}
-
-## 6. 주요 기능
-
-### 6.1 {{FEATURE_1_NAME}}
-
-#### 설명
-
-{{FEATURE_1_DESCRIPTION}}
-
-#### 주요 요구사항
-
-- {{FEATURE_1_REQUIREMENT_1}}
-- {{FEATURE_1_REQUIREMENT_2}}
-- {{FEATURE_1_REQUIREMENT_3}}
-
-### 6.2 {{FEATURE_2_NAME}}
-
-#### 설명
-
-{{FEATURE_2_DESCRIPTION}}
-
-#### 주요 요구사항
-
-- {{FEATURE_2_REQUIREMENT_1}}
-- {{FEATURE_2_REQUIREMENT_2}}
-- {{FEATURE_2_REQUIREMENT_3}}
-
-### 6.3 {{FEATURE_3_NAME}}
-
-#### 설명
-
-{{FEATURE_3_DESCRIPTION}}
-
-#### 주요 요구사항
-
-- {{FEATURE_3_REQUIREMENT_1}}
-- {{FEATURE_3_REQUIREMENT_2}}
-- {{FEATURE_3_REQUIREMENT_3}}
-
-## 7. MVP 범위
-
-### 포함
-
-- {{MVP_INCLUDED_1}}
-- {{MVP_INCLUDED_2}}
-- {{MVP_INCLUDED_3}}
-
-### 제외
-
-- {{MVP_EXCLUDED_1}}
-- {{MVP_EXCLUDED_2}}
-- {{MVP_EXCLUDED_3}}
-
-## 8. 화면 구성
-
-### 8.1 {{SCREEN_1_NAME}}
-
-- {{SCREEN_1_ELEMENT_1}}
-- {{SCREEN_1_ELEMENT_2}}
-- {{SCREEN_1_ELEMENT_3}}
-
-### 8.2 {{SCREEN_2_NAME}}
-
-- {{SCREEN_2_ELEMENT_1}}
-- {{SCREEN_2_ELEMENT_2}}
-- {{SCREEN_2_ELEMENT_3}}
-
-### 8.3 {{SCREEN_3_NAME}}
-
-- {{SCREEN_3_ELEMENT_1}}
-- {{SCREEN_3_ELEMENT_2}}
-- {{SCREEN_3_ELEMENT_3}}
-
-## 9. 데이터 모델 초안
-
-```ts
-type ExampleStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
-
-type ExampleEntity = {
-  id: string;
-  name: string;
-  status: ExampleStatus;
-  createdAt: string;
-  updatedAt: string;
-};
-```
-
-## 10. 성공 기준
-
-- {{SUCCESS_CRITERION_1}}
-- {{SUCCESS_CRITERION_2}}
-- {{SUCCESS_CRITERION_3}}
-
-## 11. 추천 기술 스택
-
-초안 단계의 후보만 적는다. 확정된 스택과 버전, 검증 커맨드는 `docs/TECH_STACK.md`가 SSOT다.
-
-- {{TECH_STACK_1}}
-- {{TECH_STACK_2}}
-- {{TECH_STACK_3}}
-
-## 12. 우선순위
-
-### 1차
-
-- {{PHASE_1_ITEM_1}}
-- {{PHASE_1_ITEM_2}}
-- {{PHASE_1_ITEM_3}}
-
-### 2차
-
-- {{PHASE_2_ITEM_1}}
-- {{PHASE_2_ITEM_2}}
-- {{PHASE_2_ITEM_3}}
-
-### 3차
-
-- {{PHASE_3_ITEM_1}}
-- {{PHASE_3_ITEM_2}}
-- {{PHASE_3_ITEM_3}}
-
-## 13. 오픈 이슈
-
-- {{OPEN_ISSUE_1}}
-- {{OPEN_ISSUE_2}}
-- {{OPEN_ISSUE_3}}
-
-## 14. 설계 결정 기록 (ADR)
-
-단위 작업 문서는 해당 티켓 폴더에 보관하며, **이후 작업에서도 알아야 할 결정만** 여기로 승격시킨다. 되돌리기 어렵거나 다음 작업의 전제가 되는 결정이 대상이다.
-
-| 일자 | 결정 | 근거 | 검토한 대안 | 관련 작업 |
-| --- | --- | --- | --- | --- |
-| {{ADR_DATE}} | {{ADR_DECISION}} | {{ADR_RATIONALE}} | {{ADR_ALTERNATIVES}} | {{ADR_TASK_ID}} |
-
-## 15. 작업 로드맵
-
-`docs/unit-work/<issue-id>/TASK_PLAN.md`로 내려보낼 단위 작업의 대기열이다. 상세 내용은 `TASK_PLAN.md`가 담고, 여기에는 순서와 상태만 유지한다.
-
-| 순서 | 작업 | 이슈 코드 | 상태 |
-| --- | --- | --- | --- |
-| 1 | {{TASK_1_NAME}} | {{TASK_1_ISSUE}} | 대기 / 진행중 / 완료 |
-| 2 | {{TASK_2_NAME}} | {{TASK_2_ISSUE}} | 대기 |
-
-완료된 작업은 상태만 갱신하고, 결과는 `docs/unit-work/<issue-id>/`를 참조한다.
-
-## 16. 변경 로그
-
-문서 전체 이력은 git이 담당한다. 여기에는 제품 방향이 바뀐 시점만 한 줄로 남긴다.
-
-- {{CHANGE_DATE}}: {{CHANGE_SUMMARY}}
+| 마일스톤 | 결과 |
+| --- | --- |
+| M0 | 저장소·하네스·골격·디자인 시스템·검증 설정 |
+| M1 | 개발자가 API 조사 및 기술 검증 |
+| M2 | 개발자가 도메인·아키텍처 설계 및 ADR 갱신 |
+| M3 | 지역 선택과 정류장 검색 |
+| M4 | 도착 정보 및 갱신 |
+| M5 | 출발지·도보 경로·수동 대체 |
+| M6 | 이동 시간 보정과 탑승 판정 |
+| M7 | 오류·지연과 반응형 UI |
+| M8 | 핵심 테스트·배포·회고 |
