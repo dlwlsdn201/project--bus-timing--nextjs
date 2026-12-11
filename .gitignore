@@ -141,3 +141,10 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Local and generated project files
+.DS_Store
+.vercel/
+next-env.d.ts
+playwright-report/
+test-results/

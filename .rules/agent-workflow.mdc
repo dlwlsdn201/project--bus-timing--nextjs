@@ -8,21 +8,25 @@ alwaysApply: true
 
 # AI 에이전트 동작 규칙
 
-## 1. 변경 범위 최소화
+## 1. HUMAN_LED
+
+[AGENTS.md](../AGENTS.md)의 권한 범위를 먼저 적용한다. 개발자가 구현·테스트·수정을 맡는다. Codex는 기능 완료 시 실제 diff와 완료 기준을 검토하고 Why Question과 회고를 지원한다. 예외적 제품 파일 수정에는 범위가 명시된 사용자 승인이 필요하다. 자동 구현·자동 수정을 실행하지 않는다.
+
+### 변경 범위 최소화
 
 - 요청받은 기능/버그에 직접 관련된 코드만 수정한다. "하는 김에" 식의 범위 외 리팩토링 금지.
 - 파일 전체 재작성 대신 필요한 부분만 수정하고, 기존 포맷팅을 임의로 변경하지 않는다.
 
 ## 2. 변경 후 검증
 
-- 수정한 파일의 린트·타입 에러를 확인하고 본인이 유발한 에러는 즉시 수정한다 (예: `pnpm lint`, `pnpm typecheck`).
+- 수정한 파일의 린트·타입 에러를 확인하고 발견한 에러와 재현 근거를 개발자에게 전달한다 (예: `pnpm lint`, `pnpm typecheck`).
 - 테스트 실행 기준은 `testing.mdc`를 따른다: `shared/lib`·`shared/api` 수정 → 단위 테스트, `entities/**/hook` 수정 → 통합 테스트, 단순 UI·스타일 수정 → 불필요.
 
-하네스 적용 시 검증 시점은 `docs/unit-work/PROCESS.md`를 따른다. 변경 관련 검사는 구현 중에, 전체 통합 게이트는 리뷰 PASS 후 커밋 직전에 실행한다.
+하네스 적용 시 검증 시점은 `docs/unit-work/PROCESS.md`를 따른다. 개발자는 구현 중 변경 관련 검사와 PR 전 전체 검증을 수행한다.
 
 ## 3. 규칙 충돌 시 우선순위
 
-사용자의 명시 요청 > `.rules/*.mdc` > 범용 코딩 원칙 > 에이전트 자체 판단. 모호하면 임의로 결정하지 말고 사용자에게 확인한다.
+사용자의 명시 요청 > 루트 `AGENTS.md` 및 프로젝트 전용 정책 > 공통 `.rules/*.mdc` > 범용 코딩 원칙 > 에이전트 자체 판단. 모호하면 임의로 결정하지 말고 사용자에게 확인한다.
 
 ## 4. 코드 리뷰 검증 항목
 
@@ -38,7 +42,7 @@ alwaysApply: true
    - 컴포넌트 내부 `if (isLoading)`·중복 try-catch → `<ApiQueryBoundary>` 리팩터 제안
    - features에서 Fetcher 직접 import, entities hook 내 toast/modal
    - `invalidateQueries` 누락 또는 위치 오류 (entities hook `onSuccess`에 있어야 함)
-   - 성공 응답·MSW mock이 `{ "data": ... }` 래퍼와 필드 네이밍 계약을 따르는지
+   - 성공 응답·MSW mock이 개발자가 확정한 API 계약과 일치하는지
 4. **상태 관리**: 서버 상태의 `useState` 복사, 합의되지 않은 전역 상태 라이브러리 도입 여부
 5. **UI** (`ui-standards.mdc`): 색상·사이즈 하드코딩, 일반 `<input>` 사용, 레이아웃 기준 무시
 6. **네이밍·가독성** (`coding-standards.mdc`): 파일 네이밍, Boolean 접두사, 범용 변수명

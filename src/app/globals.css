@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+
+@layer base {
+  body {
+    background-color: var(--ds-color-surface-canvas);
+    color: var(--ds-color-text-primary);
+    font-family: var(--ds-font-family-base);
+  }
+}
