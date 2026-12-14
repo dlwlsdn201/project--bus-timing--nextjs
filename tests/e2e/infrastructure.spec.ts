@@ -6,7 +6,7 @@ test('the Next.js root serves the skeleton and loads Quiet Precision', async ({ 
 
   const response = await page.goto('/');
   expect(response?.ok()).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Bus Timing' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '지금 출발해도 될까?' })).toBeVisible();
 
   const designSystem = await page.evaluate(async () => {
     await document.fonts.ready;
