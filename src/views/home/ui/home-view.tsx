@@ -8,6 +8,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useArrivals } from '@/entities/arrival';
 import { useStops, type Stop } from '@/entities/stop';
 import { decideBoarding, SECONDS_PER_MINUTE } from '@/features/boarding-decision';
+import { RouteDetail } from '@/features/route-detail';
 import { MAX_KEYWORD, useTravel } from '@/entities/travel';
 import { POLL_MS, REGIONS } from '@/shared/api';
 
@@ -112,16 +113,19 @@ const Arrivals = ({ city, stop, walk, fast }: Travel & { city: string; stop: Sto
           const seconds = unreliable ? null : arrtime;
           const status = decideBoarding(seconds, walk, fast);
           return (
-            <li key={`${routeid}-${index}`} className="flex items-center justify-between gap-2 py-4">
-              <div>
-                <strong className="text-xl">{routeno}번</strong>
-                {!unreliable && arrprevstationcnt !== null && <p className={MUTED}>{arrprevstationcnt}개 정류장 전</p>}
+            <li key={`${routeid}-${index}`} className="grid gap-2 py-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <strong className="text-xl">{routeno}번</strong>
+                  {!unreliable && arrprevstationcnt !== null && <p className={MUTED}>{arrprevstationcnt}개 정류장 전</p>}
+                </div>
+                <div className="grid justify-items-end gap-1">
+                  <strong>{seconds === null ? '시간 미상' :
+                    `${Math.floor(seconds / SECONDS_PER_MINUTE)}분 ${seconds % SECONDS_PER_MINUTE}초`}</strong>
+                  <Badge tone={TONES[status]}>{status}</Badge>
+                </div>
               </div>
-              <div className="grid justify-items-end gap-1">
-                <strong>{seconds === null ? '시간 미상' :
-                  `${Math.floor(seconds / SECONDS_PER_MINUTE)}분 ${seconds % SECONDS_PER_MINUTE}초`}</strong>
-                <Badge tone={TONES[status]}>{status}</Badge>
-              </div>
+              <RouteDetail city={city} stop={stop.nodeid} route={routeid} name={routeno} />
             </li>
           );
         })}

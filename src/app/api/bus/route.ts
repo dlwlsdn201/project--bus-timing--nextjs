@@ -9,6 +9,7 @@ const ENDPOINT = {
   arrivals: 'ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList',
 };
 const REQUEST_TIMEOUT_MS = 15_000;
+const BUS_NAME_ORDER = new Intl.Collator('ko', { numeric: true });
 const PAGE_SIZE = 100;
 const MAX_NAME_LENGTH = 30;
 
@@ -29,6 +30,7 @@ const routeSchema = z.object({
   routeid: z.string(),
   routeno: z.union([z.string(), z.number()]),
   endnodenm: z.string().trim().min(1),
+  startnodenm: z.string().nullish(),
 });
 
 /** @returns Routes serving the stop, or null when the provider cannot confirm them. */
@@ -36,6 +38,7 @@ const readStopRoutes = async (params: URLSearchParams, nodeid: string) => {
   const url = new URL(ENDPOINT.routes, PROVIDER_URL);
   url.search = new URLSearchParams(params).toString();
   url.searchParams.delete('nodeNm');
+  url.searchParams.delete('nodeId');
   url.searchParams.set('nodeid', nodeid);
 
   try {
@@ -76,6 +79,11 @@ export const GET = async (request: Request) => {
     ...(stop ? { nodeId: stop } : { nodeNm: name ?? '' }),
   }).toString();
 
+  if (stop && params.get('routes') === '1') {
+    const routes = await readStopRoutes(url.searchParams, stop);
+    return routes ? Response.json(routes) : Response.json(null, { status: 502 });
+  }
+
   try {
     const upstream = await fetch(url, {
       cache: 'no-store',
@@ -89,7 +97,8 @@ export const GET = async (request: Request) => {
     const rows = Array.isArray(item) ? item : [item];
     const result = stop
       ? arrivalSchema.array().parse(rows).filter(row => row.nodeid === stop)
-          .sort((a, b) => (a.arrtime ?? Infinity) - (b.arrtime ?? Infinity))
+          .sort((a, b) => BUS_NAME_ORDER.compare(String(a.routeno), String(b.routeno))
+            || (a.arrtime ?? Infinity) - (b.arrtime ?? Infinity))
       : await (async () => {
           const stops = stopSchema.array().parse(rows);
           const routeLists = await Promise.all(stops.map(current =>

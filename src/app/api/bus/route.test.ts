@@ -29,3 +29,22 @@ it('shows opposite reference directions when both stop route requests fail', asy
     { ...STOPS[1], directionIsReference: true, directions: [{ route: '318', destination: '명촌차고지' }] },
   ]);
 });
+
+it('sorts arrivals by natural route name order before arrival time', async () => {
+  vi.stubEnv('TAGO_SERVICE_KEY', 'test-key');
+  const nodeid = STOPS[0].nodeid;
+  const arrivals = [
+    { nodeid, routeid: 'ten', routeno: '10', arrtime: 30 },
+    { nodeid, routeid: 'two', routeno: '2', arrtime: 90 },
+    { nodeid, routeid: 'two', routeno: '2', arrtime: 45 },
+  ];
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    response: { header: { resultCode: '00' }, body: {
+      totalCount: arrivals.length, items: { item: arrivals },
+    } },
+  })));
+
+  const response = await GET(new Request(`http://localhost/api/bus?city=26&stop=${nodeid}`));
+
+  expect(await response.json()).toMatchObject([arrivals[2], arrivals[1], arrivals[0]]);
+});
