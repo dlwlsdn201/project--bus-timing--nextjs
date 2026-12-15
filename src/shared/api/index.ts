@@ -3,7 +3,7 @@ export const REGIONS = [
   { value: '21', label: '부산' },
 ] as const;
 
-export const POLL_MS = 15_000;
+export const POLL_MS = 10_000;
 
 /** @returns The server-validated TAGO payload. */
 export const readBus = async (params: Record<string, string>, signal: AbortSignal) => {

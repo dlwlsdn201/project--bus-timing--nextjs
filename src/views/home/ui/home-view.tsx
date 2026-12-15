@@ -2,14 +2,14 @@
 
 import { Badge, Button, Select, TextField } from '@dev.leejinw/ui';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
-import { Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useForm, useWatch } from 'react-hook-form';
 import { useArrivals } from '@/entities/arrival';
 import { useStops, type Stop } from '@/entities/stop';
 import { decideBoarding, SECONDS_PER_MINUTE } from '@/features/boarding-decision';
 import { MAX_KEYWORD, useTravel } from '@/entities/travel';
-import { REGIONS } from '@/shared/api';
+import { POLL_MS, REGIONS } from '@/shared/api';
 
 const PANEL = 'min-w-0 rounded-(--ds-radius-lg) border border-(--ds-color-border-subtle) bg-(--ds-color-surface-default) p-(--ds-space-6)';
 const STACK = 'grid gap-(--ds-space-4)';
@@ -63,9 +63,35 @@ const StopList = ({ city, name, onSelect }: {
   );
 };
 
+const SECOND_MS = 1_000;
+
+/** @returns The time until the next automatic arrival request. */
+const RefreshCountdown = ({ settledAt }: { settledAt: number }) => {
+  const [label, setLabel] = useState(`다음 자동 갱신까지 ${POLL_MS / SECOND_MS}초`);
+
+  useEffect(() => {
+    const update = () => {
+      const remaining = Math.ceil((settledAt + POLL_MS - Date.now()) / SECOND_MS);
+      setLabel(document.hidden
+        ? '자동 갱신 일시 중지'
+        : remaining > 0 ? `다음 자동 갱신까지 ${remaining}초` : '자동 갱신 대기 중…');
+    };
+    update();
+    const interval = window.setInterval(update, SECOND_MS);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [settledAt]);
+
+  return <span role="timer">{label}</span>;
+};
+
 /** @returns Arrival estimates and boarding labels for one stop. */
 const Arrivals = ({ city, stop, walk, fast }: Travel & { city: string; stop: Stop }) => {
-  const { data: rows, isFetching, isError, refetch, isStale, dataUpdatedAt } = useArrivals(city, stop.nodeid);
+  const { data: rows, isFetching, isError, refetch, isStale, dataUpdatedAt, errorUpdatedAt } = useArrivals(city, stop.nodeid);
+  const settledAt = Math.max(dataUpdatedAt, errorUpdatedAt);
   const unreliable = isError || isStale;
   return (
     <>
@@ -75,7 +101,10 @@ const Arrivals = ({ city, stop, walk, fast }: Travel & { city: string; stop: Sto
           {isFetching ? '갱신 중…' : '새로고침'}
         </Button>
       </div>
-      <p className={MUTED}>마지막 조회 {new Date(dataUpdatedAt).toLocaleTimeString('ko-KR')} · 15초마다 갱신 시도</p>
+      <p className={MUTED}>
+        마지막 조회 {new Date(dataUpdatedAt).toLocaleTimeString('ko-KR')} ·{' '}
+        {isFetching ? '갱신 중…' : <RefreshCountdown key={settledAt} settledAt={settledAt} />}
+      </p>
       {unreliable && <p role="alert">갱신 지연 · 현재 탑승 판단 불가</p>}
       {!unreliable && !rows.length && <p>현재 도착 예정 정보가 없습니다.</p>}
       <ul className="divide-y divide-(--ds-color-border-subtle)">

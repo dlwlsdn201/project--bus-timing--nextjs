@@ -11,5 +11,6 @@ export const useArrivals = (city: string, stop: string) =>
     staleTime: POLL_MS * 2,
     refetchInterval: POLL_MS,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: 'always',
     gcTime: 0,
   });

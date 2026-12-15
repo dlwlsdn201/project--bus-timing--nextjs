@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { arrivalSchema } from '@/entities/arrival';
 import { stopSchema } from '@/entities/stop';
-import { REGIONS, POLL_MS } from '@/shared/api';
+import { REGIONS } from '@/shared/api';
 
 const ENDPOINT = {
   stops: 'BusSttnInfoInqireService/getSttnNoList',
   routes: 'BusSttnInfoInqireService/getSttnThrghRouteList',
   arrivals: 'ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList',
 };
+const REQUEST_TIMEOUT_MS = 15_000;
 const PAGE_SIZE = 100;
 const MAX_NAME_LENGTH = 30;
 
@@ -39,7 +40,7 @@ const readStopRoutes = async (params: URLSearchParams, nodeid: string) => {
 
   try {
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(POLL_MS),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       redirect: 'error',
       cache: 'no-store',
     });
@@ -78,7 +79,7 @@ export const GET = async (request: Request) => {
   try {
     const upstream = await fetch(url, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(POLL_MS),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       redirect: 'error',
     });
     if (!upstream.ok) return Response.json(null, { status: 502 });
