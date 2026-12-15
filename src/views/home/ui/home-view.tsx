@@ -1,100 +1,218 @@
+'use client';
+
 import { Badge, Button, Select, TextField } from '@dev.leejinw/ui';
+import { QueryErrorResetBoundary } from '@tanstack/react-query';
+import { Suspense, useState, type ReactNode } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
+import { useForm, useWatch } from 'react-hook-form';
+import { useArrivals } from '@/entities/arrival';
+import { useStops, type Stop } from '@/entities/stop';
+import { decideBoarding, SECONDS_PER_MINUTE } from '@/features/boarding-decision';
+import { MAX_KEYWORD, useTravel } from '@/entities/travel';
+import { REGIONS } from '@/shared/api';
 
-const REGION_OPTIONS = [
-  { value: 'ulsan', label: '울산' },
-  { value: 'busan', label: '부산' },
-];
+const PANEL = 'min-w-0 rounded-(--ds-radius-lg) border border-(--ds-color-border-subtle) bg-(--ds-color-surface-default) p-(--ds-space-6)';
+const STACK = 'grid gap-(--ds-space-4)';
+const MUTED = 'text-sm text-(--ds-color-text-secondary)';
+const TONES = { 여유: 'accent', 임박: 'neutral', 어려움: 'error', '판단 불가': 'neutral' } as const;
 
-const EXAMPLE_TRAVEL_MINUTES = { walk: 6, fast: 3 };
+type Travel = { walk: number; fast: number };
 
-const EXAMPLE_ARRIVALS = [
-  { route: '124', destination: '시청 방면', arrival: '2분', status: '어려움', tone: 'error' },
-  { route: '401', destination: '터미널 방면', arrival: '4분', status: '임박', tone: 'neutral' },
-  { route: '307', destination: '공원 방면', arrival: '8분', status: '여유', tone: 'accent' },
-] as const;
+/** @returns Independent loading and recovery controls for each request. */
+const BusBoundary = ({ children }: { children: ReactNode }) => (
+  <QueryErrorResetBoundary>
+    {({ reset }) => (
+      <ErrorBoundary onReset={reset} fallbackRender={({ resetErrorBoundary }) => (
+        <div role="alert" className={STACK}>
+          정보를 불러오지 못했습니다.
+          <Button variant="secondary" onClick={resetErrorBoundary}>다시 시도</Button>
+        </div>
+      )}>
+        <Suspense fallback={<p role="status">불러오는 중…</p>}>{children}</Suspense>
+      </ErrorBoundary>
+    )}
+  </QueryErrorResetBoundary>
+);
 
-const PANEL_CLASS =
-  'min-w-0 rounded-(--ds-radius-lg) border border-(--ds-color-border-subtle) bg-(--ds-color-surface-default) p-(--ds-space-6)';
-const SECTION_TITLE_CLASS = 'text-(length:--ds-typography-size-heading-sm) font-semibold';
-const MUTED_CLASS = 'text-(--ds-color-text-secondary)';
+/** @returns Stops with their public numbers to distinguish opposite directions. */
+const StopList = ({ city, name, onSelect }: {
+  city: string;
+  name: string;
+  onSelect: (stop: Stop) => void;
+}) => {
+  const { data: stops } = useStops(city, name);
+  if (!stops.length) return <p role="status">검색 결과가 없습니다.</p>;
+  return (
+    <ul className="max-h-64 overflow-auto divide-y divide-(--ds-color-border-subtle)">
+      {stops.map(stop => (
+        <li key={stop.nodeid} className="py-2">
+          <Button variant="ghost" onClick={() => onSelect(stop)}>
+            {stop.nodenm} · {stop.nodeno ?? stop.nodeid}
+          </Button>
+          {stop.directions && (
+            <p className={MUTED}>
+              {stop.directions.length
+                ? `${stop.directionIsReference ? '참고 방면 (이전 확인)' : '경유 노선 종점'} · ${stop.directions.slice(0, 2).map(({ route, destination }) =>
+                    `${route} → ${destination}`).join(' · ')}`
+                : '방면 정보 없음'}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+};
 
-/** @returns The responsive home publishing preview with illustrative arrivals. */
-export const HomeView = () => (
-  <>
-    <header className="border-b border-(--ds-color-border-subtle) bg-(--ds-color-surface-default)">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-(--ds-space-4) px-(--ds-space-4) py-(--ds-space-4) sm:px-(--ds-space-8)">
-        <span className="font-semibold text-(--ds-color-text-accent)">Bus Timing</span>
-        <Badge tone="accent">화면 미리보기</Badge>
+/** @returns Arrival estimates and boarding labels for one stop. */
+const Arrivals = ({ city, stop, walk, fast }: Travel & { city: string; stop: Stop }) => {
+  const { data: rows, isFetching, isError, refetch, isStale, dataUpdatedAt } = useArrivals(city, stop.nodeid);
+  const unreliable = isError || isStale;
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>{stop.nodenm} · {stop.nodeno ?? stop.nodeid}</strong>
+        <Button size="sm" variant="secondary" disabled={isFetching} onClick={() => refetch()}>
+          {isFetching ? '갱신 중…' : '새로고침'}
+        </Button>
       </div>
-    </header>
-
-    <main className="mx-auto max-w-6xl px-(--ds-space-4) py-(--ds-space-8) sm:px-(--ds-space-8) sm:py-(--ds-space-12)">
-      <header className="mb-(--ds-space-8)">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">지금 출발해도 될까?</h1>
-        <p className={`mt-(--ds-space-3) ${MUTED_CLASS}`}>
-          정류장까지 걸리는 시간과 버스 도착 예정 시간을 한눈에 비교하세요.
-        </p>
-      </header>
-
-      <div className="grid items-start gap-(--ds-space-6) lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="grid min-w-0 gap-(--ds-space-6)">
-          <section className={PANEL_CLASS} aria-labelledby="stop-heading">
-            <h2 id="stop-heading" className={SECTION_TITLE_CLASS}>정류장 검색</h2>
-            <div className="mt-(--ds-space-4) grid gap-(--ds-space-4)">
-              <Select label="지역" options={REGION_OPTIONS} defaultValue="ulsan" />
-              <TextField label="정류장 이름" placeholder="정류장 이름을 입력하세요" />
-              <Button disabled>정류장 찾기</Button>
-            </div>
-          </section>
-
-          <section className={PANEL_CLASS} aria-labelledby="travel-heading">
-            <h2 id="travel-heading" className={SECTION_TITLE_CLASS}>정류장까지 이동 시간</h2>
-            <div className="mt-(--ds-space-4) grid gap-(--ds-space-4)">
-              <TextField label="출발지" placeholder="주소 또는 장소 이름" />
-              <div className="grid grid-cols-1 gap-(--ds-space-3) min-[360px]:grid-cols-2">
-                <TextField label="도보 (분)" type="number" defaultValue={EXAMPLE_TRAVEL_MINUTES.walk} />
-                <TextField label="빠른 이동 (분)" type="number" defaultValue={EXAMPLE_TRAVEL_MINUTES.fast} />
+      <p className={MUTED}>마지막 조회 {new Date(dataUpdatedAt).toLocaleTimeString('ko-KR')} · 15초마다 갱신 시도</p>
+      {unreliable && <p role="alert">갱신 지연 · 현재 탑승 판단 불가</p>}
+      {!unreliable && !rows.length && <p>현재 도착 예정 정보가 없습니다.</p>}
+      <ul className="divide-y divide-(--ds-color-border-subtle)">
+        {rows.map(({ routeid, routeno, arrtime, arrprevstationcnt }, index) => {
+          const seconds = unreliable ? null : arrtime;
+          const status = decideBoarding(seconds, walk, fast);
+          return (
+            <li key={`${routeid}-${index}`} className="flex items-center justify-between gap-2 py-4">
+              <div>
+                <strong className="text-xl">{routeno}번</strong>
+                {!unreliable && arrprevstationcnt !== null && <p className={MUTED}>{arrprevstationcnt}개 정류장 전</p>}
               </div>
-            </div>
+              <div className="grid justify-items-end gap-1">
+                <strong>{seconds === null ? '시간 미상' :
+                  `${Math.floor(seconds / SECONDS_PER_MINUTE)}분 ${seconds % SECONDS_PER_MINUTE}초`}</strong>
+                <Badge tone={TONES[status]}>{status}</Badge>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+};
+
+/** @returns An optional route lookup for the selected stop. */
+const OriginSearch = ({ stop, onEstimate, onClear }: {
+  stop: Stop;
+  onEstimate: (minutes: number) => void;
+  onClear: () => void;
+}) => {
+  const { places, duration } = useTravel();
+  const { register, handleSubmit } = useForm<{ keyword: string }>();
+  const selected = places.data?.find(place => place === duration.variables?.start);
+  const isPending = places.isPending || duration.isPending;
+  return (
+    <>
+      <form className={STACK} onSubmit={handleSubmit(({ keyword }) => {
+        if (duration.isSuccess) onClear();
+        duration.reset();
+        places.mutate(keyword.trim());
+      })}>
+        <TextField label="출발지" required maxLength={MAX_KEYWORD} disabled={isPending}
+          placeholder="예: 울산시청" {...register('keyword', { onChange: () => {
+            if (duration.isSuccess) onClear();
+            duration.reset();
+            places.reset();
+          } })} />
+        <Button type="submit" variant="secondary" disabled={isPending}>
+          {isPending ? '조회 중…' : '출발지 찾기'}
+        </Button>
+      </form>
+      {places.isError && <p role="alert">출발지를 찾지 못했습니다. 시간을 직접 입력하세요.</p>}
+      {places.data?.length === 0 && <p>검색 결과가 없습니다.</p>}
+      {places.data?.map((place, index) => (
+        <Button key={index} variant="ghost" disabled={isPending} onClick={() => {
+          onClear();
+          duration.mutate({
+            start: place, end: { x: stop.gpslong, y: stop.gpslati },
+          }, { onSuccess: seconds => onEstimate(Math.ceil(seconds / SECONDS_PER_MINUTE)) });
+        }}>
+          {place.name} · {place.address}
+        </Button>
+      ))}
+      {duration.isError && <p role="alert">경로를 계산할 수 없습니다. 시간을 직접 입력하세요.</p>}
+      {duration.isSuccess && <p className={MUTED}>{selected?.name} · TMAP 도보 예상 {Math.ceil(duration.data / SECONDS_PER_MINUTE)}분 · 직접 수정 가능</p>}
+    </>
+  );
+};
+
+/** @returns The search, travel inputs and selected stop's arrival board. */
+export const HomeView = () => {
+  const [city, setCity] = useState<string>(REGIONS[0].value);
+  const [name, setName] = useState('');
+  const [stop, setStop] = useState<Stop>();
+  const { register, control, reset, resetField, setValue, getValues } = useForm<Travel>();
+  const [walk, fast] = useWatch({ control, name: ['walk', 'fast'] });
+  const handleSelect = (selected: Stop) => {
+    setStop(selected);
+    reset();
+  };
+
+  return (
+    <>
+      <header className="border-b border-(--ds-color-border-subtle) bg-(--ds-color-surface-default)">
+        <div className="mx-auto max-w-6xl px-4 py-4 font-semibold text-(--ds-color-text-accent) sm:px-8">Bus Timing</div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">지금 출발해도 될까?</h1>
+        <p className="mt-3 mb-8 text-(--ds-color-text-secondary)">정류장까지 걸리는 시간과 버스 도착 예정 시간을 한눈에 비교하세요.</p>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="grid min-w-0 gap-6">
+            <section className={`${PANEL} ${STACK}`}>
+              <h2 className="text-xl font-semibold">정류장 검색</h2>
+              <Select label="지역" options={REGIONS} value={city} onValueChange={value => {
+                setCity(value);
+                setName('');
+                setStop(undefined);
+                reset();
+              }} />
+              <form key={city} className={STACK} onSubmit={event => {
+                event.preventDefault();
+                setName(String(new FormData(event.currentTarget).get('name')).trim());
+                setStop(undefined);
+                reset();
+              }}>
+                <TextField label="정류장 이름" name="name" required pattern=".*\S.*" maxLength={30} placeholder="예: 시청" />
+                <Button type="submit">정류장 찾기</Button>
+              </form>
+              {name && !stop && <BusBoundary key={name}><StopList city={city} name={name} onSelect={handleSelect} /></BusBoundary>}
+              {stop && <Button variant="secondary" onClick={() => { setStop(undefined); reset(); }}>{stop.nodenm} · 정류장 변경</Button>}
+            </section>
+            <section className={`${PANEL} ${STACK}`}>
+              <h2 className="text-xl font-semibold">정류장까지 이동 시간</h2>
+              <p className={MUTED}>출발지를 선택해 도보 시간을 계산하거나 직접 입력하세요. 빠른 이동 시간은 직접 입력하세요.</p>
+              {stop && <OriginSearch key={stop.nodeid} stop={stop}
+                onClear={() => resetField('walk')}
+                onEstimate={minutes => {
+                  if (!getValues('walk')) setValue('walk', minutes);
+                }} />}
+              <div className="grid gap-3 min-[360px]:grid-cols-2">
+                <TextField disabled={!stop} label="도보 (분)" type="number" min="0" step="any" {...register('walk', { valueAsNumber: true })} />
+                <TextField disabled={!stop} label="빠른 이동 (분)" type="number" min="0" step="any" {...register('fast', { valueAsNumber: true })} />
+              </div>
+              {(walk <= 0 || fast <= 0 || fast > walk) && <p role="alert">두 값 모두 0보다 커야 하며 빠른 이동은 도보 시간 이하여야 합니다.</p>}
+            </section>
+          </div>
+          <section className={`${PANEL} ${STACK}`}>
+            <h2 className="text-2xl font-bold">버스 도착 정보</h2>
+            {stop ? (
+              <BusBoundary key={stop.nodeid}>
+                <Arrivals city={city} stop={stop} walk={walk} fast={fast} />
+              </BusBoundary>
+            ) : <p className={MUTED}>검색 결과에서 정류장을 선택하세요.</p>}
           </section>
         </div>
-
-        <section className={PANEL_CLASS} aria-labelledby="arrivals-heading">
-          <div className="flex flex-wrap items-start justify-between gap-(--ds-space-3)">
-            <div>
-              <p className="text-sm font-semibold text-(--ds-color-text-accent)">예시 정류장</p>
-              <h2 id="arrivals-heading" className="mt-(--ds-space-1) text-2xl font-bold">버스 도착 정보</h2>
-            </div>
-            <Button variant="secondary" size="sm" disabled>새로고침</Button>
-          </div>
-
-          <p className={`mt-(--ds-space-3) text-sm ${MUTED_CLASS}`}>
-            아래는 도보 {EXAMPLE_TRAVEL_MINUTES.walk}분, 빠른 이동 {EXAMPLE_TRAVEL_MINUTES.fast}분 기준의 예시입니다. 입력값은 예시 결과에 반영되지 않습니다.
-          </p>
-
-          <ul className="mt-(--ds-space-6) divide-y divide-(--ds-color-border-subtle) border-y border-(--ds-color-border-subtle)">
-            {EXAMPLE_ARRIVALS.map(({ route, destination, arrival, status, tone }) => (
-              <li key={route} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-(--ds-space-3) py-(--ds-space-4)">
-                <div>
-                  <p className="text-xl font-bold tabular-nums">{route}<span className="sr-only">번 버스</span></p>
-                  <p className={`text-sm ${MUTED_CLASS}`}>{destination}</p>
-                </div>
-                <div className="grid justify-items-end gap-(--ds-space-1) sm:grid-cols-2 sm:items-center sm:gap-(--ds-space-4)">
-                  <span className="font-semibold whitespace-nowrap tabular-nums">{arrival}<span className="sr-only"> 후 도착 예정</span></span>
-                  <Badge tone={tone}>{status}</Badge>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-(--ds-space-6) rounded-(--ds-radius-md) bg-(--ds-color-surface-accent-subtle) p-(--ds-space-4)">
-            <p className="font-semibold text-(--ds-color-text-accent)">도착 시간은 예상값이에요</p>
-            <p className={`mt-(--ds-space-1) text-sm ${MUTED_CLASS}`}>
-              도착 정보가 없거나 오래되면 판단 불가로 표시합니다.
-            </p>
-          </div>
-        </section>
-      </div>
-    </main>
-  </>
-);
+      </main>
+    </>
+  );
+};
