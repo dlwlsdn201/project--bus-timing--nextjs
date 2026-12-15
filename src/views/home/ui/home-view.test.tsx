@@ -54,13 +54,18 @@ it.each([200, 401, 500])('keeps walking time editable after route response %s', 
 
 it('shows a three-stop route preview and locates buses in the route dialog', async () => {
   const routeStops = ['기점 정류장', '두 번째 정류장', '가운데 정류장', '네 번째 정류장', '종점 정류장']
-    .map((nodenm, nodeord) => ({ nodenm, nodeord, nodeid: String(nodeord), nodeno: 30436 + nodeord }));
+    .map((nodenm, nodeord) => ({
+      nodenm,
+      nodeord,
+      nodeid: nodeord === 2 ? STOP.nodeid : String(nodeord),
+      nodeno: 30436 + nodeord,
+    }));
   server.use(
     http.get('*/api/bus', ({ request }) =>
       HttpResponse.json(new URL(request.url).searchParams.has('stop') ? [ARRIVAL] : [STOP])),
     http.get('*/api/bus-route', ({ request }) =>
       HttpResponse.json(new URL(request.url).searchParams.has('positions')
-        ? [{ nodeid: '2', nodeord: 2 }]
+        ? [{ nodeid: STOP.nodeid, nodeord: 2 }]
         : routeStops)),
   );
 
@@ -69,6 +74,8 @@ it('shows a three-stop route preview and locates buses in the route dialog', asy
   expect(await screen.findByText('기점 정류장 → 가운데 정류장 → 종점 정류장')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '123번 노선 상세보기' }));
   expect(await screen.findByRole('dialog', { name: '123번 노선 상세' })).toBeTruthy();
-  expect((await screen.findByText('(30438)')).closest('li')?.textContent).toContain('가운데 정류장');
+  const selectedStop = (await screen.findByText('(30438)')).closest('li');
+  expect(selectedStop?.textContent).toContain('가운데 정류장');
+  expect(selectedStop?.getAttribute('aria-current')).toBe('location');
   expect((await screen.findByText('버스 1대')).closest('li')?.textContent).toContain('가운데 정류장');
 });

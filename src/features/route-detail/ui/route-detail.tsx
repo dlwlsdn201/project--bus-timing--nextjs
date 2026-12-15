@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, Dialog, DialogContent, DialogTrigger } from '@dev.leejinw/ui';
+import { Button, Dialog, DialogContent, DialogTrigger } from '@dev.leejinw/ui';
 import { useState } from 'react';
 import { TbBus } from 'react-icons/tb';
 import { useBusRoute, useRouteTermini } from '@/entities/bus-route';
@@ -66,9 +66,10 @@ export const RouteDetail = ({ city, stop, route, name }: {
               <li key={row[0].nodeord} className={styles.row}>
                 <ol className={styles.stops} start={index * STOPS_PER_ROW + 1}>
                   {row.map(({ nodeid, nodenm, nodeno, nodeord }) => {
+                    const isSelected = nodeid === stop;
                     const count = vehicleCounts.get(`${nodeid}:${nodeord}`);
                     return (
-                      <li className={styles.stop} key={nodeord}>
+                      <li className={styles.stop} key={nodeord} aria-current={isSelected ? 'location' : undefined}>
                         {!!count && (
                           <span className={styles.vehicle}>
                             <TbBus aria-hidden="true" />
@@ -77,13 +78,14 @@ export const RouteDetail = ({ city, stop, route, name }: {
                           </span>
                         )}
                         <span className={styles.dot} aria-hidden="true" />
-                        <span>{nodenm}</span>
-                        {nodeno != null && String(nodeno).trim() && (
-                          <small className={styles.stopCode}>({nodeno})</small>
-                        )}
+                        <div className={styles.stopLabel}>
+                          <span>{nodenm}</span>
+                          {nodeno != null && String(nodeno).trim() && (
+                            <small className={styles.stopCode}>({nodeno})</small>
+                          )}
+                        </div>
                         {nodeord === ordered[0].nodeord && <small>기점</small>}
                         {nodeord === ordered.at(-1)?.nodeord && <small>종점</small>}
-                        {nodeid === stop && <Badge tone="neutral">선택 정류장</Badge>}
                       </li>
                     );
                   })}
