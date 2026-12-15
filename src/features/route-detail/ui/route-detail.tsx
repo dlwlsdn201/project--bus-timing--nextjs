@@ -79,7 +79,7 @@ export const RouteDetail = ({ city, stop, route, name }: {
                         <span className={styles.dot} aria-hidden="true" />
                         <span>{nodenm}</span>
                         {nodeno != null && String(nodeno).trim() && (
-                          <small className="text-xs text-(--ds-color-text-secondary)">({nodeno})</small>
+                          <small className={styles.stopCode}>({nodeno})</small>
                         )}
                         {nodeord === ordered[0].nodeord && <small>기점</small>}
                         {nodeord === ordered.at(-1)?.nodeord && <small>종점</small>}

@@ -72,3 +72,9 @@
   height: 1.5rem;
   stroke-width: 2.25;
 }
+
+.stopCode {
+  color: color-mix(in srgb, var(--ds-color-text-secondary) 88%, var(--ds-color-surface-default));
+  font-size: 0.625rem;
+  line-height: 1.4;
+}
