@@ -4,7 +4,7 @@ import { Button, Dialog, DialogContent, DialogTrigger } from '@dev.leejinw/ui';
 import { useState } from 'react';
 import { TbBus } from 'react-icons/tb';
 import { useBusRoute, useRouteTermini } from '@/entities/bus-route';
-import styles from './route-detail.module.css';
+import styles from './RouteDetail.module.css';
 
 const STOPS_PER_ROW = 3;
 
@@ -57,7 +57,14 @@ export const RouteDetail = ({ city, stop, route, name }: {
         {stops.isError && <p role="alert">경유 정류장을 불러오지 못했습니다.</p>}
         {stops.isSuccess && !ordered.length && <p>등록된 경유 정류장이 없습니다.</p>}
         {positions.isPending && <p role="status">운행 차량 위치 조회 중…</p>}
-        {positions.isError && <p role="status">현재 버스 위치를 확인할 수 없습니다.</p>}
+        {positions.isError && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="status">현재 버스 위치를 확인할 수 없습니다.</p>
+            <Button size="sm" variant="secondary" disabled={positions.isFetching} onClick={() => positions.refetch()}>
+              {positions.isFetching ? '조회 중…' : '차량 위치 다시 조회'}
+            </Button>
+          </div>
+        )}
         {positions.isSuccess && !vehicles.length && <p>현재 위치가 보고된 버스가 없습니다.</p>}
         {ordered.length > 0 && unmatched > 0 && <p>정류장 위치를 확인할 수 없는 차량 {unmatched}대</p>}
         {ordered.length > 0 && (

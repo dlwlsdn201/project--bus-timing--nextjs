@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { POLL_MS, readBus } from '@/shared/api';
 
 const ROUTE_CACHE_MS = 30 * 60_000;
+const POSITION_RETRY_MS = POLL_MS * 3;
 export const routeStopSchema = z.object({
   nodeid: z.string(),
   nodenm: z.string(),
@@ -33,7 +34,7 @@ export const useBusRoute = (city: string, route: string, isOpen: boolean) => {
     enabled: isOpen,
     retry: false,
     staleTime: POLL_MS,
-    refetchInterval: query => query.state.error ? false : POLL_MS,
+    refetchInterval: query => query.state.error ? POSITION_RETRY_MS : POLL_MS,
     refetchIntervalInBackground: false,
   });
   return { stops, positions };

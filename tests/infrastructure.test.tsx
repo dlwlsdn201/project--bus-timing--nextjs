@@ -2,7 +2,7 @@ import { Button } from '@dev.leejinw/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { expect, test } from 'vitest';
-import { QueryProvider } from '@/app/providers/query-provider';
+import { QueryProvider } from '@/app/providers/QueryProvider';
 
 test('renders a design-system component inside the app QueryProvider', () => {
   const QueryClientProbe = () => {

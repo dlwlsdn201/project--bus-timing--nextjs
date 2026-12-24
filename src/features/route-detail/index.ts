@@ -1,1 +1,1 @@
-export { RouteDetail } from './ui/route-detail';
+export { RouteDetail } from './ui/RouteDetail';

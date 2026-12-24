@@ -1,1 +1,1 @@
-export { HomeView } from './ui/home-view';
+export { HomeView } from './ui/HomeView';
