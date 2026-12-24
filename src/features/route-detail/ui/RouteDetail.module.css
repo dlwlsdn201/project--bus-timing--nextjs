@@ -1,0 +1,131 @@
+.route {
+  --line-width: 2px;
+  --turn-radius: 0.75rem;
+  --route-line: var(--ds-color-border-control);
+  --selected-stop-color: var(--ds-color-text-accent);
+  --vehicle-space: var(--ds-space-8);
+  padding: var(--vehicle-space) 0 var(--ds-space-4);
+  list-style: none;
+}
+
+.row {
+  position: relative;
+}
+
+/* A single rounded border draws each turn. Its straight ends overlap the horizontal lines. */
+.row:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  inset-block: 0 calc(-1 * var(--line-width));
+  inset-inline-end: 0;
+  inline-size: calc(var(--turn-radius) + var(--line-width));
+  border: var(--line-width) solid var(--route-line);
+  border-inline-start: 0;
+  border-start-end-radius: var(--turn-radius);
+  border-end-end-radius: var(--turn-radius);
+  pointer-events: none;
+}
+
+.row:nth-child(even):not(:last-child)::before {
+  inset-inline: 0 auto;
+  transform: scaleX(-1);
+}
+
+.stops {
+  position: relative;
+  display: flex;
+  min-height: 5rem;
+  padding-block-end: var(--vehicle-space);
+  list-style: none;
+}
+
+.stops::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--turn-radius);
+  block-size: var(--line-width);
+  background: var(--route-line);
+  pointer-events: none;
+}
+
+.row:nth-child(even) .stops {
+  flex-direction: row-reverse;
+}
+
+.stop {
+  position: relative;
+  display: flex;
+  flex: 0 0 calc(100% / 3);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-space-1);
+  padding: var(--ds-space-3) var(--ds-space-1);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.dot {
+  position: absolute;
+  top: calc(var(--line-width) / 2);
+  transform: translateY(-50%);
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--route-line);
+}
+
+.vehicle {
+  position: absolute;
+  inset-block-end: calc(100% + var(--ds-space-2));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  color: var(--ds-color-text-error);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.vehicle svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  stroke-width: 2.25;
+}
+
+.row:nth-child(even) .vehicle svg {
+  transform: scaleX(-1);
+}
+
+.stopLabel {
+  display: grid;
+  justify-items: center;
+  gap: var(--ds-space-1);
+  max-inline-size: 100%;
+}
+
+.stop[aria-current='location'] .stopLabel {
+  padding-inline: var(--ds-space-2);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface-accent-subtle);
+  color: var(--ds-color-text-primary);
+}
+
+.stop[aria-current='location'] .stopLabel > span {
+  font-weight: 700;
+}
+
+.stop[aria-current='location'] .dot {
+  background: var(--selected-stop-color);
+  width: 0.75rem;
+  height: 0.75rem;
+  box-shadow:
+    0 0 0 2px var(--ds-color-surface-default),
+    0 0 0 4px var(--selected-stop-color);
+}
+
+.stopCode {
+  color: color-mix(in srgb, var(--ds-color-text-secondary) 88%, var(--ds-color-surface-default));
+  font-size: 0.625rem;
+  line-height: 1.4;
+}

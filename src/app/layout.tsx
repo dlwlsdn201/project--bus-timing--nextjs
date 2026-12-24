@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import '@dev.leejinw/ui/styles.css';
 import '@dev.leejinw/ui/fonts.css';
 import './globals.css';
-import { QueryProvider } from './providers/query-provider';
+import { QueryProvider } from './providers/QueryProvider';
 
 export const metadata: Metadata = {
   title: 'Bus Timing',

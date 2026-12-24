@@ -37,7 +37,7 @@ alwaysApply: true
 
 ### 파일·디렉토리
 
-- **모든 파일·디렉토리는 `kebab-case`**: `login-form.tsx`, `use-user-detail-query.ts` (⚙️ 컴포넌트 PascalCase 관례를 쓰는 프로젝트라면 여기서 변경)
+- 디렉터리와 일반 파일은 `kebab-case`. React 컴포넌트와 관련 테스트·CSS Module 파일은 컴포넌트 이름과 동일한 `PascalCase` (`LoginForm.tsx`, `LoginForm.test.tsx`, `LoginForm.module.css`). Next.js 예약 파일(`page.tsx`, `layout.tsx`, `route.ts` 등)과 `index.ts`는 그대로 유지.
 - 배럴 파일은 `index.ts` 고정. 테스트는 대상 파일 옆 `*.test.ts(x)`.
 
 ### 식별자

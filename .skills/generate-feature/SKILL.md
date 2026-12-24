@@ -20,4 +20,4 @@ description: entities hook 호출과 에러/로딩 위임(ApiQueryBoundary)이 �
 3. **선언적 데이터**: entities의 `use{X}Query`만 호출한다. 컴포넌트 내부에 `if (isLoading)`·try-catch 금지 — 상위에서 `<ApiQueryBoundary>`로 감싸고 데이터는 존재한다고 가정한다.
 4. **변경 액션**: entities `use{Action}{X}Mutation`을 호출하고, `mutateAsync` 성공/실패 분기에서 toast·modal 닫기·라우팅을 처리한다.
 5. **클라이언트 경계** (Next.js App Router): 훅·이벤트가 필요한 파일에만 `'use client'` 선언.
-6. 화살표 함수 + PascalCase 컴포넌트, 파일명은 kebab-case.
+6. 화살표 함수 + PascalCase 컴포넌트. 컴포넌트 파일과 관련 테스트·CSS Module은 컴포넌트와 같은 PascalCase; 일반 파일 및 디렉터리는 kebab-case, Next.js 예약 파일과 index.ts는 예외.
