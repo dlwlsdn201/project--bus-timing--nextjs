@@ -4,6 +4,16 @@ import { POLL_MS, readBus } from '@/shared/api';
 
 const ROUTE_CACHE_MS = 30 * 60_000;
 const POSITION_RETRY_MS = POLL_MS * 3;
+const serviceTime = z.union([z.string(), z.number()]).transform(value => {
+  const raw = String(value).trim();
+  if (!/^(?:\d{1,4}|\d{2}:\d{2})$/.test(raw)) return null;
+  const time = raw.replace(':', '').padStart(4, '0');
+  return /^(?:[01]\d|2[0-3])[0-5]\d$/.test(time) ? time.slice(0, 2) + ':' + time.slice(2) : null;
+}).catch(null);
+export const scheduleSchema = z.object({
+  startvehicletime: serviceTime,
+  endvehicletime: serviceTime,
+});
 export const routeStopSchema = z.object({
   nodeid: z.string(),
   nodenm: z.string(),
@@ -27,6 +37,14 @@ export const useBusRoute = (city: string, route: string, isOpen: boolean) => {
     gcTime: ROUTE_CACHE_MS,
     retry: false,
   });
+  const schedule = useQuery({
+    queryKey: ['route-schedule', city, route],
+    queryFn: async ({ signal }) => scheduleSchema.parse(
+      await readBus({ city, route, schedule: '1' }, signal, '/api/bus-route')),
+    enabled: isOpen,
+    staleTime: ROUTE_CACHE_MS,
+    retry: false,
+  });
   const positions = useQuery({
     queryKey: ['route-positions', city, route],
     queryFn: async ({ signal }) => busPositionSchema.array().parse(
@@ -37,7 +55,7 @@ export const useBusRoute = (city: string, route: string, isOpen: boolean) => {
     refetchInterval: query => query.state.error ? POSITION_RETRY_MS : POLL_MS,
     refetchIntervalInBackground: false,
   });
-  return { stops, positions };
+  return { stops, positions, schedule };
 };
 
 /** @returns Terminus names shared by arrival rows at the same stop. */

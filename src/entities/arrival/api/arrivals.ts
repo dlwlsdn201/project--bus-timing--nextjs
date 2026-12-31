@@ -5,6 +5,7 @@ export const arrivalSchema = z.object({
   nodeid: z.string(),
   routeid: z.string(),
   routeno: z.union([z.string(), z.number()]),
+  routetp: z.string().trim().min(1).catch('미분류'),
   arrtime: z.number().nonnegative().nullable().catch(null),
   arrprevstationcnt: z.number().nonnegative().nullable().catch(null),
 });
