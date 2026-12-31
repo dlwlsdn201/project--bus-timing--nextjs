@@ -12,3 +12,14 @@ it.each([
 ] as const)('arrival %s, walk %s, fast %s', (seconds, walk, fast, expected) => {
   expect(decideBoarding(seconds, walk, fast)).toBe(expected);
 });
+
+it.each([
+  [420, '여유'], [419, '임박'], [240, '임박'], [239, '어려움'],
+] as const)('applies one minute of buffer to both thresholds at %s seconds', (seconds, expected) => {
+  expect(decideBoarding(seconds, 6, 3, 1)).toBe(expected);
+});
+
+it('rejects an invalid buffer and preserves unknown arrival times', () => {
+  expect(decideBoarding(360, 6, 3, -1)).toBe('판단 불가');
+  expect(decideBoarding(null, 6, 3, 1)).toBe('판단 불가');
+});

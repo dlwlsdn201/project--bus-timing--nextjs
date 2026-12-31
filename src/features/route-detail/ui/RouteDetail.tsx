@@ -16,7 +16,7 @@ export const RouteDetail = ({ city, stop, route, name }: {
   name: string | number;
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { stops, positions } = useBusRoute(city, route, isOpen);
+  const { stops, positions, schedule } = useBusRoute(city, route, isOpen);
   const ordered = stops.data ?? [];
   const termini = useRouteTermini(city, stop, stops.isError || stops.data?.length === 0);
   const terminus = termini.data?.find(entry => entry.routeid === route);
@@ -53,6 +53,10 @@ export const RouteDetail = ({ city, stop, route, name }: {
         closeLabel="닫기"
         className="max-h-[85dvh] overflow-y-auto"
       >
+        <p className="text-sm text-(--ds-color-text-secondary)">
+          {schedule.isPending ? '첫차·막차 조회 중…' : schedule.isError ? '첫차·막차 조회 실패' :
+            `노선 기준 · 첫차 ${schedule.data?.startvehicletime ?? '미상'} · 막차 ${schedule.data?.endvehicletime ?? '미상'}`}
+        </p>
         {stops.isPending && <p role="status">경유 정류장 조회 중…</p>}
         {stops.isError && <p role="alert">경유 정류장을 불러오지 못했습니다.</p>}
         {stops.isSuccess && !ordered.length && <p>등록된 경유 정류장이 없습니다.</p>}
